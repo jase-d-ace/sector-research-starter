@@ -1,0 +1,75 @@
+[universe]
+sector_name      = "Technology"
+benchmark_symbol = "IGM"          # not XLK — see SPEC.md §2
+min_avg_volume   = 500_000        # movers filter; tune after first run
+volume_lookback_days = 20
+
+[windows]
+weekly_trading_days = 5           # rolling, not calendar Friday-to-Friday
+mom_anchor          = "month_end"
+yoy_anchor          = "month_end"
+news_proximity_days = 2           # association window around a move
+backfill_years      = 2
+
+[schedule]
+timezone = "America/New_York"
+run_at   = "18:30"                # after prices settle
+
+[rate_limits.tiingo]
+per_hour          = 50
+per_day           = 1000
+max_calls_per_run = 150           # hard stop; a loop bug must not drain the budget
+backoff_base_secs = 2
+max_retries       = 4
+
+[rate_limits.marketaux]
+per_day           = 100
+max_calls_per_run = 20
+symbols_per_call  = 10
+page_limit        = 50
+
+[rate_limits.sec]
+requests_per_sec  = 5             # stay well inside SEC fair-access guidance
+max_calls_per_run = 250
+
+[news]
+match_score_floor     = 20.0      # main_text promotion threshold; START PERMISSIVE, then calibrate
+primary_requires_title = true     # title hits are always primary
+enforce_source_allowlist = true
+store_mentions        = true      # kept, but hidden behind a UI toggle
+dedupe_title_window_hours = 24
+
+[summaries]
+enabled      = true
+model        = ""                 # set before enabling; see docs.claude.com
+max_articles_per_run = 200        # cost ceiling
+basis        = "headline_excerpt" # never "full_text" without a terms check
+
+[fundamentals]
+statutory_tax_rate        = 0.21  # fallback when effective rate is invalid
+effective_tax_rate_max    = 0.50  # above this, use statutory
+interest_expense_floor    = 1_000_000   # below this, coverage reports "n/a — minimal debt"
+net_income_floor          = 1_000_000   # below this, FCF conversion is null
+include_leases_in_net_debt = true
+quarter_duration_days     = [80, 100]
+annual_duration_days      = [350, 380]
+
+[thresholds]
+receivables_vs_revenue_pp     = 10.0
+receivables_consecutive_qtrs  = 2
+inventory_vs_revenue_pp       = 15.0
+inventory_consecutive_qtrs    = 2
+ocf_to_ni_ratio               = 0.8
+ocf_to_ni_quarters_of_four    = 3
+sbc_to_revenue_pct            = 10.0
+goodwill_growth_pct           = 20.0
+goodwill_roic_decline_qtrs    = 4
+governance_8k_items           = ["4.01", "4.02", "5.02"]
+
+[run]
+degraded_failure_tolerance = 0.10  # fraction of per-source failures tolerated before status = "degraded"
+persist_raw_responses      = true  # do not disable
+
+[paths]
+database       = "data/dashboard.db"
+raw_responses  = "data/raw/"

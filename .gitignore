@@ -1,0 +1,20 @@
+.env
+data/dashboard.db
+data/raw/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Node
+web/node_modules/
+web/dist/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
