@@ -2,7 +2,6 @@
 
 import csv
 import json
-import sys
 from pathlib import Path
 
 import httpx
@@ -38,12 +37,8 @@ def build_lookup(raw: dict) -> dict[str, str]:
 
 
 def main() -> None:
-    from dotenv import dotenv_values
-    env = dotenv_values(".env")
-    user_agent = env.get("SEC_USER_AGENT", "").strip()
-    if not user_agent:
-        print("ERROR: SEC_USER_AGENT is empty in .env", file=sys.stderr)
-        sys.exit(1)
+    from shared.config import get_secrets
+    user_agent = get_secrets().sec_user_agent
 
     raw = fetch_company_tickers(user_agent)
     lookup = build_lookup(raw)
