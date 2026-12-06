@@ -1,5 +1,5 @@
 .env
-data/dashboard.db
+data/dashboard.db*
 data/raw/
 
 # Python
