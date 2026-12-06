@@ -1,0 +1,188 @@
+XBRL Coverage Report — 2026-12-06
+Reference tickers: AAPL, NVDA, GOOGL, AVGO, PLTR
+Universe: 103 tickers | Metrics: 26
+
+Overall: 2678 pairs | 2472 resolved | 206 gaps | 92.3% coverage
+
+Excluding known special cases (GIB=IFRS filer, IGM=ETF):
+  101 tickers x 26 metrics = 2626 pairs | 154 gaps | 94.1% coverage
+
+No metric exceeds 50% gap rate.
+
+Gap categories (excl. GIB/IGM):
+  inventory: 31/101 (31%) — software/services companies carry no inventory
+  short_term_investments: 27/101 (27%) — no separate marketable securities
+  debt_current: 21/101 (21%) — no current debt maturities
+  long_term_debt: 15/101 (15%) — debt-free companies
+  depreciation: 14/101 (14%) — have combined D&A tag instead
+  depreciation_amortization: 13/101 (13%) — report components separately
+  interest_expense: 13/101 (13%) — no debt = no interest
+  amortization_intangibles: 6/101 (6%) — no intangible amortization
+  goodwill: 4/101 (4%) — no acquisitions
+  buybacks: 3/101 (3%) — no repurchase activity
+  accounts_receivable: 2/101 (2%) — CLS (Canadian sub), NFLX (subscription)
+  operating_income: 2/101 (2%) — IBM (no clean tag), Q (new company)
+  operating_lease_liabilities_current: 2/101 (2%)
+  operating_lease_liabilities_noncurrent: 1/101 (1%)
+
+Special cases:
+  GIB: 26/26 gaps — files under IFRS (ifrs-full namespace), no us-gaap data
+  IGM: 26/26 gaps — ETF (iShares Trust), no company financials
+
+Full gap list:
+  ACN / inventory
+  ACN / long_term_debt
+  ADBE / depreciation
+  ADBE / inventory
+  ADI / depreciation_amortization
+  ADSK / inventory
+  ALAB / amortization_intangibles
+  ALAB / debt_current
+  ALAB / interest_expense
+  ALAB / long_term_debt
+  ALAB / short_term_investments
+  ANET / short_term_investments
+  APP / inventory
+  APP / short_term_investments
+  AVGO / depreciation_amortization
+  AVGO / short_term_investments
+  CIEN / depreciation_amortization
+  CLS / accounts_receivable
+  CLS / debt_current
+  CLS / interest_expense
+  CLS / long_term_debt
+  CLS / short_term_investments
+  CRDO / debt_current
+  CRDO / depreciation
+  CRDO / interest_expense
+  CRDO / long_term_debt
+  CRM / depreciation
+  CRM / inventory
+  CRWD / debt_current
+  CRWD / depreciation
+  CRWD / inventory
+  CRWV / inventory
+  CSCO / depreciation
+  CTSH / depreciation
+  CTSH / inventory
+  DDOG / buybacks
+  DDOG / debt_current
+  DDOG / depreciation
+  DDOG / inventory
+  DDOG / long_term_debt
+  DDOG / short_term_investments
+  DOCU / debt_current
+  DOCU / inventory
+  DOCU / long_term_debt
+  DOCU / short_term_investments
+  FFIV / interest_expense
+  FLEX / short_term_investments
+  FSLR / buybacks
+  FSLR / depreciation
+  GIB / (all 26 metrics — IFRS filer)
+  GLW / depreciation_amortization
+  GLW / interest_expense
+  GOOGL / depreciation_amortization
+  HPE / short_term_investments
+  IBM / depreciation_amortization
+  IBM / operating_income
+  IGM / (all 26 metrics — ETF)
+  INTC / operating_lease_liabilities_current
+  INTC / operating_lease_liabilities_noncurrent
+  INTC / short_term_investments
+  INTU / depreciation_amortization
+  INTU / inventory
+  INTU / short_term_investments
+  IOT / amortization_intangibles
+  IOT / debt_current
+  IOT / depreciation
+  IOT / goodwill
+  IOT / interest_expense
+  IOT / long_term_debt
+  IOT / short_term_investments
+  JBL / short_term_investments
+  LITE / depreciation_amortization
+  MANH / debt_current
+  MANH / interest_expense
+  MANH / inventory
+  MANH / long_term_debt
+  MDB / debt_current
+  MDB / depreciation
+  MDB / inventory
+  MDB / short_term_investments
+  META / inventory
+  MPWR / debt_current
+  MPWR / interest_expense
+  MPWR / long_term_debt
+  MRVL / short_term_investments
+  MSFT / depreciation_amortization
+  MSFT / operating_lease_liabilities_current
+  MSTR / amortization_intangibles
+  MSTR / depreciation
+  MSTR / goodwill
+  MSTR / inventory
+  NET / inventory
+  NET / long_term_debt
+  NET / short_term_investments
+  NFLX / accounts_receivable
+  NFLX / amortization_intangibles
+  NFLX / depreciation
+  NFLX / goodwill
+  NFLX / inventory
+  NOW / inventory
+  NXPI / short_term_investments
+  OKTA / debt_current
+  OKTA / depreciation_amortization
+  OKTA / inventory
+  OKTA / long_term_debt
+  ORCL / depreciation_amortization
+  PANW / debt_current
+  PLTR / debt_current
+  PLTR / inventory
+  PTC / inventory
+  Q / interest_expense
+  Q / operating_income
+  Q / short_term_investments
+  RBLX / inventory
+  RBRK / amortization_intangibles
+  RBRK / debt_current
+  RBRK / short_term_investments
+  ROP / short_term_investments
+  SHOP / debt_current
+  SHOP / long_term_debt
+  SMCI / amortization_intangibles
+  SMCI / goodwill
+  SNDK / interest_expense
+  SNDK / short_term_investments
+  SNOW / debt_current
+  SNOW / interest_expense
+  SNOW / inventory
+  SNOW / long_term_debt
+  SNOW / short_term_investments
+  SWKS / depreciation_amortization
+  TDY / short_term_investments
+  TEAM / inventory
+  TEL / short_term_investments
+  TSLA / buybacks
+  TWLO / debt_current
+  TWLO / inventory
+  TWLO / short_term_investments
+  TXN / depreciation_amortization
+  TXN / interest_expense
+  TYL / inventory
+  U / debt_current
+  U / depreciation
+  U / inventory
+  U / long_term_debt
+  VRSN / debt_current
+  VRSN / inventory
+  WDAY / inventory
+  ZM / debt_current
+  ZM / interest_expense
+  ZM / inventory
+  ZM / long_term_debt
+  ZM / short_term_investments
+  ZS / debt_current
+  ZS / depreciation
+  ZS / inventory
+  ZS / short_term_investments

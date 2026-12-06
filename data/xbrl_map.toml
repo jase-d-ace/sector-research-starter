@@ -1,0 +1,156 @@
+# XBRL tag fallback chains — derived from observed SEC EDGAR companyfacts data.
+# Generated 2026-12-06 from reference tickers: AAPL, NVDA, GOOGL, AVGO, PLTR
+# Then validated across all 103 universe tickers.
+#
+# Coverage: 92.3% overall (94.1% excl. GIB/IFRS and IGM/ETF).
+# Remaining gaps are legitimate nulls (see data/xbrl_coverage_report.txt).
+#
+# Each metric lists tags in priority order. First tag with data for the
+# requested period wins.
+
+# --- Flow metrics (quarterly and annual, selected by duration) ---
+[flow]
+
+# AAPL/AVGO/PLTR use the ASC 606 tag; NVDA/GOOGL use plain Revenues.
+revenue = [
+    "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "RevenueFromContractWithCustomerIncludingAssessedTax",
+    "Revenues",
+    "SalesRevenueNet",
+]
+
+cost_of_revenue = [
+    "CostOfRevenue",
+    "CostOfGoodsAndServicesSold",
+    "CostOfGoodsSold",
+    "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization",
+]
+
+operating_income = [
+    "OperatingIncomeLoss",
+]
+
+operating_cash_flow = [
+    "NetCashProvidedByUsedInOperatingActivities",
+    "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+]
+
+capex = [
+    "PaymentsToAcquirePropertyPlantAndEquipment",
+    "PaymentsToAcquireProductiveAssets",
+    "PaymentsForCapitalImprovements",
+    "PaymentsToAcquireOtherProductiveAssets",
+]
+
+net_income = [
+    "NetIncomeLoss",
+    "NetIncomeLossAvailableToCommonStockholdersBasic",
+    "ProfitLoss",
+]
+
+# The expense line item on the income statement, not grants/vesting/tax adjustments.
+sbc = [
+    "AllocatedShareBasedCompensationExpense",
+    "ShareBasedCompensation",
+]
+
+# Combined D&A preferred. GOOGL/AVGO report components separately —
+# when no combined tag exists, sum depreciation + amortization_intangibles.
+depreciation_amortization = [
+    "DepreciationDepletionAndAmortization",
+    "DepreciationAndAmortization",
+]
+
+# Component tags — used only when no combined D&A tag exists.
+depreciation = [
+    "Depreciation",
+]
+amortization_intangibles = [
+    "AmortizationOfIntangibleAssets",
+]
+
+interest_expense = [
+    "InterestExpense",
+    "InterestExpenseDebt",
+]
+
+income_tax_expense = [
+    "IncomeTaxExpenseBenefit",
+]
+
+pretax_income = [
+    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+]
+
+# Cash spent on buybacks (cash flow statement).
+buybacks = [
+    "PaymentsForRepurchaseOfCommonStock",
+    "StockRepurchasedAndRetiredDuringPeriodValue",
+    "TreasuryStockValueAcquiredCostMethod",
+    "StockRepurchasedDuringPeriodValue",
+]
+
+diluted_shares = [
+    "WeightedAverageNumberOfDilutedSharesOutstanding",
+]
+
+
+# --- Instant metrics (balance sheet, point-in-time) ---
+[instant]
+
+cash = [
+    "CashAndCashEquivalentsAtCarryingValue",
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+]
+
+short_term_investments = [
+    "MarketableSecuritiesCurrent",
+    "ShortTermInvestments",
+    "AvailableForSaleSecuritiesCurrent",
+]
+
+# Noncurrent portion. Sum with debt_current for total financial debt.
+long_term_debt = [
+    "LongTermDebtNoncurrent",
+    "LongTermDebt",
+]
+
+# Current portion of debt. Multiple tags because companies name it differently.
+debt_current = [
+    "LongTermDebtCurrent",
+    "DebtCurrent",
+    "ShortTermBorrowings",
+]
+
+# Total operating lease liability preferred; fallback to noncurrent + current.
+operating_lease_liabilities = [
+    "OperatingLeaseLiability",
+]
+operating_lease_liabilities_noncurrent = [
+    "OperatingLeaseLiabilityNoncurrent",
+]
+operating_lease_liabilities_current = [
+    "OperatingLeaseLiabilityCurrent",
+]
+
+total_equity = [
+    "StockholdersEquity",
+    "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+]
+
+goodwill = [
+    "Goodwill",
+]
+
+accounts_receivable = [
+    "AccountsReceivableNetCurrent",
+    "AccountsReceivableNet",
+    "ReceivablesNetCurrent",
+]
+
+inventory = [
+    "InventoryNet",
+    "InventoryFinishedGoodsNetOfReserves",
+    "InventoryFinishedGoods",
+]
