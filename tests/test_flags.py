@@ -91,3 +91,11 @@ def test_goodwill_without_returns():
     assert results(co)["goodwill_without_returns"] is False
     set_last(co, "operating_income", [290e6, 270e6, 240e6, 200e6])
     assert results(co)["goodwill_without_returns"] is True
+
+
+def test_roic_decline_compares_latest_with_n_quarters_earlier():
+    co, _ = synthetic()
+    set_last(co, "goodwill", [400e6])
+    # a dip that fully recovers: latest ROIC is back above the level N quarters ago
+    set_last(co, "operating_income", [250e6, 300e6, 300e6, 420e6])
+    assert results(co)["goodwill_without_returns"] is False

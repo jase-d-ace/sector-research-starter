@@ -11,8 +11,12 @@ Decisions the documents do not spell out (all reported by `python -m ingest.fund
   cannot be told apart from a debt-free company, so net debt and ROIC are None.
 * Net debt: cash and total debt are required. Short-term investments and
   operating leases contribute nothing when the company reports no such tag for
-  that balance sheet. Which tickers relied on this is recorded in
-  `Company.assumptions`.
+  that balance sheet — and the row carries a note saying so, so the assumption
+  is visible wherever the number is.
+* Every suppressed value and every assumption-based value carries a per-period
+  note. A bare null means only "input not reported".
+* ROIC uses the statutory tax rate (with a note) when the tax inputs are not
+  tagged, the same fallback the spec prescribes for an out-of-range rate.
 * Operating lease liabilities are often tagged only in the annual note, so the
   latest value is carried forward up to `lease_carry_forward_days`. Every other
   instant must sit on the quarter-end balance sheet itself.
@@ -51,6 +55,13 @@ SHARES_UNIT = "shares"
 
 NOTE_MINIMAL_DEBT = "minimal debt — coverage not meaningful"
 NOTE_NET_INCOME_FLOOR = "net income at or below floor — conversion not meaningful"
+NOTE_NO_DEBT_TAG = "no debt tagged — check balance sheet"
+NOTE_NO_STI = "excludes short-term investments (none tagged)"
+NOTE_NO_LEASES = "excludes operating leases (none tagged)"
+NOTE_EBITDA_NEGATIVE = "EBITDA zero or negative — ratio not meaningful"
+NOTE_INVESTED_CAPITAL = "invested capital zero or negative — not meaningful"
+NOTE_TAX_NOT_TAGGED = "tax inputs not tagged — statutory rate used"
+NOTE_TAX_OUT_OF_RANGE = "effective tax rate out of range — statutory rate used"
 
 # metric -> API unit (API_CONTRACT.md MetricSeries). "percent" values are decimals.
 QUARTERLY_METRICS: dict[str, str] = {
@@ -137,6 +148,11 @@ class Company:
 
     def get(self, metric: str, n: int) -> Val | None:
         return self.q.get(metric, {}).get(n)
+
+    def note(self, metric: str, n: int, text: str) -> None:
+        """Attach a per-period note; several notes on one value are joined."""
+        prior = self.notes.get((metric, n))
+        self.notes[(metric, n)] = f"{prior}; {text}" if prior else text
 
     def ttm(self, metric: str, n: int) -> Val | None:
         """Trailing-4Q sum. None if any quarter is missing."""
@@ -280,7 +296,7 @@ def _derive_quarterly(co: Company, cfg: FundamentalsConfig) -> None:
         ni_ttm = co.ttm("net_income", n)
         if ni_ttm is not None and ni_ttm.value <= cfg.net_income_floor:
             co.q["fcf_conversion"][n] = None
-            co.notes[("fcf_conversion", n)] = NOTE_NET_INCOME_FLOOR
+            co.note("fcf_conversion", n, NOTE_NET_INCOME_FLOOR)
         else:
             co.q["fcf_conversion"][n] = vdiv(fcf_ttm, ni_ttm)
 
@@ -291,28 +307,38 @@ def _derive_quarterly(co: Company, cfg: FundamentalsConfig) -> None:
         # Net debt: leases included per config; see module docstring for absent components.
         debt, cash = g("total_debt"), g("cash")
         net_debt = None
-        if debt is not None and cash is not None:
+        leverage_metrics = ("net_debt", "net_debt_to_ebitda")
+        if debt is None:
+            for m in ("total_debt", *leverage_metrics):
+                co.note(m, n, NOTE_NO_DEBT_TAG)
+        elif cash is not None:
             net_debt = vsub(debt, cash)
             sti = g("short_term_investments")
             if sti is not None:
                 net_debt = vsub(net_debt, sti)
             else:
                 co.assumptions.add("net_debt: no short-term-investments tag, taken as none held")
+                for m in leverage_metrics:
+                    co.note(m, n, NOTE_NO_STI)
             if cfg.include_leases_in_net_debt:
                 lease = g("operating_lease_liabilities")
                 if lease is not None:
                     net_debt = vsum(net_debt, lease)
                 else:
                     co.assumptions.add("net_debt: no operating-lease tag, taken as none")
+                    for m in leverage_metrics:
+                        co.note(m, n, NOTE_NO_LEASES)
         co.q["net_debt"][n] = net_debt
-        co.q["net_debt_to_ebitda"][n] = (
-            vdiv(net_debt, ebitda) if ebitda is not None and ebitda.value > 0 else None
-        )
+        if ebitda is not None and ebitda.value <= 0:
+            co.q["net_debt_to_ebitda"][n] = None  # the sign would read backwards
+            co.note("net_debt_to_ebitda", n, NOTE_EBITDA_NEGATIVE)
+        else:
+            co.q["net_debt_to_ebitda"][n] = vdiv(net_debt, ebitda)
 
         interest_ttm = co.ttm("interest_expense", n)
         if interest_ttm is not None and interest_ttm.value < cfg.interest_expense_floor:
             co.q["interest_coverage"][n] = None  # never infinity
-            co.notes[("interest_coverage", n)] = NOTE_MINIMAL_DEBT
+            co.note("interest_coverage", n, NOTE_MINIMAL_DEBT)
         else:
             co.q["interest_coverage"][n] = vdiv(oi_ttm, interest_ttm)
 
@@ -329,20 +355,30 @@ def _derive_quarterly(co: Company, cfg: FundamentalsConfig) -> None:
 
 def _roic(co: Company, n: int, oi_ttm: Val | None, cfg: FundamentalsConfig) -> Val | None:
     """ROIC as pinned in DATA_SOURCES.md §5: financing approach, ENDING invested capital."""
-    tax, pretax = co.ttm("income_tax_expense", n), co.ttm("pretax_income", n)
-    if oi_ttm is None or tax is None or pretax is None:
+    if oi_ttm is None:
         return None
-    rate = tax.value / pretax.value if pretax.value != 0 else None
-    if rate is None or rate < 0 or rate > cfg.effective_tax_rate_max:
-        rate = cfg.statutory_tax_rate
+    if co.get("total_debt", n) is None:
+        co.note("roic", n, NOTE_NO_DEBT_TAG)
+        return None
     invested = vsub(vsum(co.get("total_debt", n), co.get("total_equity", n)), co.get("cash", n))
-    if invested is None or invested.value <= 0:
+    if invested is None:
         return None
-    return Val(
-        oi_ttm.value * (1 - rate) / invested.value,
-        oi_ttm.restated or tax.restated or pretax.restated or invested.restated,
-        oi_ttm.accn,
-    )
+    if invested.value <= 0:
+        co.note("roic", n, NOTE_INVESTED_CAPITAL)
+        return None
+
+    tax, pretax = co.ttm("income_tax_expense", n), co.ttm("pretax_income", n)
+    restated = oi_ttm.restated or invested.restated
+    if tax is None or pretax is None:
+        rate = cfg.statutory_tax_rate
+        co.note("roic", n, NOTE_TAX_NOT_TAGGED)
+    else:
+        restated = restated or tax.restated or pretax.restated
+        rate = tax.value / pretax.value if pretax.value != 0 else None
+        if rate is None or rate < 0 or rate > cfg.effective_tax_rate_max:
+            rate = cfg.statutory_tax_rate
+            co.note("roic", n, NOTE_TAX_OUT_OF_RANGE)
+    return Val(oi_ttm.value * (1 - rate) / invested.value, restated, oi_ttm.accn)
 
 
 def _derive_annual(co: Company) -> None:
@@ -526,11 +562,18 @@ def report_null_counts(companies: list[Company]) -> None:
 
 
 def report_assumptions(companies: list[Company]) -> None:
-    counts: Counter[str] = Counter(a for co in companies for a in co.assumptions)
+    """How many tickers carry each note at their latest quarter."""
+    counts: Counter[tuple[str, str]] = Counter()
+    for co in companies:
+        if co.latest is None:
+            continue
+        for (metric, n), text in co.notes.items():
+            if n == co.latest.n:
+                counts.update((metric, part) for part in text.split("; "))
     if counts:
-        print("\n  absent balance-sheet components taken as not existing (tickers, any quarter):")
-        for text, n in counts.most_common():
-            print(f"    {n:>3}  {text}")
+        print("\n  notes at each ticker's latest quarter (tickers):")
+        for (metric, text), n in sorted(counts.items(), key=lambda kv: (kv[0][0], -kv[1])):
+            print(f"    {n:>3}  {metric:<20} {text}")
 
 
 def main() -> None:

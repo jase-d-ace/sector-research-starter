@@ -7,8 +7,9 @@ True, and None otherwise.
 
 Interpretations the document leaves open:
 
-* "ROIC declining across N quarters" = trailing-4Q ROIC strictly lower at each
-  of the last N quarter-ends than at the one before it.
+* "ROIC declining across N quarters" = trailing-4Q ROIC at the latest quarter-end
+  is below its value N quarters earlier (N = goodwill_roic_decline_qtrs). The
+  detail string shows the whole sequence so a single bad endpoint is visible.
 * `ocf_below_net_income` — a quarter whose net income is at or below
   `net_income_floor` has no meaningful OCF ÷ NI ratio and counts as unknown.
 * `governance_events` needs 8-K item codes from the filings ingest (Task 3.4).
@@ -111,13 +112,13 @@ def evaluate_checks(co: Company, th: ThresholdsConfig, cfg: FundamentalsConfig) 
 
     goodwill = _growth(co.get("goodwill", n), co.get("goodwill", year_ago))
     roics = [co.get("roic", n - k) for k in range(th.goodwill_roic_decline_qtrs + 1)]
-    declines = [
-        None if a is None or b is None else a.value < b.value
-        for a, b in zip(roics, roics[1:])
-    ]
+    roic_now, roic_then = roics[0], roics[-1]
+    declining = (
+        None if roic_now is None or roic_then is None else roic_now.value < roic_then.value
+    )
     add("goodwill_without_returns",
         _all(None if goodwill is None else goodwill.value * PERCENT > th.goodwill_growth_pct,
-             _all(*declines)),
+             declining),
         f"goodwill {_pct(goodwill)} YoY; ROIC latest first: "
         + ", ".join(_pct(r).lstrip("+") for r in roics))
 

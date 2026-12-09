@@ -199,13 +199,15 @@ Documented only so its boundary is clear. This is the one endpoint permitted to 
       "period_end": "2026-09-27",
       "fiscal_period": "FY2026 Q3",
       "value": 0.94,
-      "restated": false
+      "restated": false,
+      "note": null
     },
     {
       "period_end": "2026-06-28",
       "fiscal_period": "FY2026 Q2",
       "value": null,
-      "restated": false
+      "restated": false,
+      "note": "net income at or below floor — conversion not meaningful"
     }
   ]
 }
@@ -213,7 +215,8 @@ Documented only so its boundary is clear. This is the one endpoint permitted to 
 
 - `unit` is one of `ratio`, `percent`, `currency`, `shares`, `turns`
 - `value: null` means the metric could not be derived — a missing tag, a guard tripping, or an incomplete trailing-4Q window. The UI renders an em dash
-- `note` carries an explanation when a metric is suppressed by design, e.g. `"minimal debt — coverage not meaningful"` for interest coverage. The value stays `null`
+- Series-level `note` carries an explanation that applies to the metric as a whole (a definition caveat). It is usually `null`
+- **Per-period `note`** explains that one value. It is set in two cases: the value is `null` by design (e.g. `"minimal debt — coverage not meaningful"`, `"EBITDA zero or negative — ratio not meaningful"`, `"no debt tagged — check balance sheet"`), or the value is present but rests on an assumption (e.g. `"excludes short-term investments (none tagged)"`, `"tax inputs not tagged — statutory rate used"`). The UI shows it beside the value or the em dash. A `null` value with a `null` note means only that an input was not reported
 - `restated: true` means EDGAR held more than one distinct value for that period and the latest-filed one was used
 - **`period_end` is authoritative for ordering and cross-company comparison.** `fiscal_period` is a display label only — fiscal years are not aligned across companies
 

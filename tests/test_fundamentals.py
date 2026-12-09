@@ -16,7 +16,9 @@ import pytest
 from ingest import edgar
 from ingest.edgar import Val
 from ingest.fundamentals import (
-    FLOW_METRICS, NOTE_MINIMAL_DEBT, Company, Slot, _derive_quarterly, build_company,
+    FLOW_METRICS, NOTE_EBITDA_NEGATIVE, NOTE_INVESTED_CAPITAL, NOTE_MINIMAL_DEBT,
+    NOTE_NO_DEBT_TAG, NOTE_NO_LEASES, NOTE_NO_STI, NOTE_TAX_NOT_TAGGED,
+    NOTE_TAX_OUT_OF_RANGE, Company, Slot, _derive_quarterly, build_company,
     load_xbrl_map, ordinal,
 )
 from shared.config import load_config
@@ -274,6 +276,34 @@ def test_roic_falls_back_to_statutory_rate_when_effective_rate_invalid(tax, pret
     co, n = synthetic(income_tax_expense=tax, pretax_income=pretax)
     expected = 1200e6 * (1 - CFG.statutory_tax_rate) / 1500e6
     assert co.get("roic", n).value == pytest.approx(expected)
+    assert co.notes[("roic", n)] == NOTE_TAX_OUT_OF_RANGE
+
+
+def test_roic_uses_statutory_rate_with_note_when_tax_inputs_not_tagged():
+    co, n = synthetic(pretax_income=None)
+    assert co.get("roic", n).value == pytest.approx(1200e6 * (1 - CFG.statutory_tax_rate) / 1500e6)
+    assert co.notes[("roic", n)] == NOTE_TAX_NOT_TAGGED
+
+
+def test_plain_values_carry_no_note():
+    co, n = synthetic()
+    assert not [k for k in co.notes if k[1] == n]
+
+
+def test_net_debt_computed_with_note_when_optional_lines_not_tagged():
+    co, n = synthetic(short_term_investments=None, operating_lease_liabilities=None)
+    assert co.get("net_debt", n).value == pytest.approx(800e6 - 500e6)
+    for metric in ("net_debt", "net_debt_to_ebitda"):
+        assert co.notes[(metric, n)] == f"{NOTE_NO_STI}; {NOTE_NO_LEASES}"
+
+
+def test_negative_denominators_are_null_with_a_reason():
+    co, n = synthetic(operating_income=-100e6)          # EBITDA = 4 × (−100 + 40) < 0
+    assert co.get("net_debt_to_ebitda", n) is None
+    assert co.notes[("net_debt_to_ebitda", n)] == NOTE_EBITDA_NEGATIVE
+    co, n = synthetic(total_equity=-400e6)              # 800 − 400 − 500 < 0
+    assert co.get("roic", n) is None
+    assert co.notes[("roic", n)] == NOTE_INVESTED_CAPITAL
 
 
 def test_missing_inputs_are_null_not_zero():
@@ -282,3 +312,5 @@ def test_missing_inputs_are_null_not_zero():
     assert co.get("net_debt", n) is None            # not "net cash"
     assert co.get("net_debt_to_ebitda", n) is None
     assert co.get("roic", n) is None
+    for metric in ("total_debt", "net_debt", "net_debt_to_ebitda", "roic"):
+        assert co.notes[(metric, n)] == NOTE_NO_DEBT_TAG
