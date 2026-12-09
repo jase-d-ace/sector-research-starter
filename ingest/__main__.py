@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 from shared.config import get_config, get_secrets
 from shared.db import get_connection
+from ingest.fundamentals import compute_fundamentals, fetch_companyfacts
 from ingest.prices import fetch_prices
 
 
@@ -34,9 +35,16 @@ def main() -> None:
     print(f"  calls={calls}  failures={failures}")
     print()
 
+    print("--- fundamentals (SEC EDGAR companyfacts) ---")
+    sec_calls, sec_failures = fetch_companyfacts(conn, config, secrets, run_id)
+    print(f"  calls={sec_calls}  failures={sec_failures}")
+    compute_fundamentals(conn, config, run_id)
+    print()
+
     finished_at = datetime.now(timezone.utc).isoformat()
-    status = "ok" if failures == 0 else (
-        "degraded" if failures / max(calls, 1) <= config.run.degraded_failure_tolerance else "failed"
+    worst = max(failures / max(calls, 1), sec_failures / max(sec_calls, 1))
+    status = "ok" if worst == 0 else (
+        "degraded" if worst <= config.run.degraded_failure_tolerance else "failed"
     )
 
     conn.execute(
@@ -45,8 +53,8 @@ def main() -> None:
         (
             finished_at,
             status,
-            json.dumps({"tiingo": calls}),
-            json.dumps({"tiingo": failures}),
+            json.dumps({"tiingo": calls, "sec": sec_calls}),
+            json.dumps({"tiingo": failures, "sec": sec_failures}),
             run_id,
         ),
     )

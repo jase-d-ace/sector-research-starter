@@ -53,6 +53,11 @@ net_income_floor          = 1_000_000   # below this, FCF conversion is null
 include_leases_in_net_debt = true
 quarter_duration_days     = [80, 100]
 annual_duration_days      = [350, 380]
+half_year_duration_days   = [170, 195]  # year-to-date fact through Q2 (cash-flow items are YTD-only in 10-Qs)
+nine_month_duration_days  = [260, 290]  # year-to-date fact through Q3
+fiscal_calendar_tolerance_days = 10     # slack when matching period starts/ends to the fiscal calendar (52/53-week years)
+lease_carry_forward_days  = 380         # lease liabilities are often tagged only in the annual note; carry at most this long
+history_years             = 5           # fiscal years of fundamentals rows to store
 
 [thresholds]
 receivables_vs_revenue_pp     = 10.0

@@ -114,6 +114,11 @@ class FundamentalsConfig:
     include_leases_in_net_debt: bool
     quarter_duration_days: tuple[int, int]
     annual_duration_days: tuple[int, int]
+    half_year_duration_days: tuple[int, int]
+    nine_month_duration_days: tuple[int, int]
+    fiscal_calendar_tolerance_days: int
+    lease_carry_forward_days: int
+    history_years: int
 
 
 @dataclass(frozen=True, slots=True)

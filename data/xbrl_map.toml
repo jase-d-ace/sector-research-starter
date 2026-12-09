@@ -71,7 +71,11 @@ amortization_intangibles = [
 
 interest_expense = [
     "InterestExpense",
+    # Added 2026-12-08: 54 of the 75 tickers with no trailing-4Q interest
+    # expense report this tag instead (NVDA, MSFT, GOOGL, AMZN, ...).
+    "InterestExpenseNonoperating",
     "InterestExpenseDebt",
+    "InterestAndDebtExpense",   # GEN, Q, TXN, TYL
 ]
 
 income_tax_expense = [
@@ -108,12 +112,25 @@ short_term_investments = [
     "MarketableSecuritiesCurrent",
     "ShortTermInvestments",
     "AvailableForSaleSecuritiesCurrent",
+    # Added 2026-12-08 (session 4) from a universe survey of tickers whose
+    # chain resolved to nothing at the latest balance sheet (NVDA, ANET, INTC,
+    # DDOG, ZM, INTU, ZS, ...). All three were observed, none from memory.
+    "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
+    "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent",
+    "DebtSecuritiesCurrent",
 ]
 
 # Noncurrent portion. Sum with debt_current for total financial debt.
 long_term_debt = [
     "LongTermDebtNoncurrent",
     "LongTermDebt",
+    # Added 2026-12-08 from the same survey (APH, CLS, LRCX / ORCL / NET, SNOW,
+    # U, TYL / DDOG, RBRK, ZS, SMCI / VRSN).
+    "LongTermDebtAndCapitalLeaseObligations",
+    "LongTermNotesAndLoans",
+    "ConvertibleDebtNoncurrent",
+    "ConvertibleLongTermNotesPayable",
+    "SeniorLongTermNotes",
 ]
 
 # Current portion of debt. Multiple tags because companies name it differently.
@@ -121,6 +138,10 @@ debt_current = [
     "LongTermDebtCurrent",
     "DebtCurrent",
     "ShortTermBorrowings",
+    # Added 2026-12-08 (APH, CLS, LRCX / ORCL / PANW, SNOW, U).
+    "LongTermDebtAndCapitalLeaseObligationsCurrent",
+    "NotesPayableCurrent",
+    "ConvertibleDebtCurrent",
 ]
 
 # Total operating lease liability preferred; fallback to noncurrent + current.
@@ -153,4 +174,15 @@ inventory = [
     "InventoryNet",
     "InventoryFinishedGoodsNetOfReserves",
     "InventoryFinishedGoods",
+]
+
+
+# --- Tag semantics the derivation needs to know about ---
+[semantics]
+
+# Tags in the long_term_debt chain whose value already INCLUDES the current
+# portion. When one of these resolves, debt_current is not added on top
+# (AAPL: LongTermDebt 78.1B = LongTermDebtNoncurrent 68.2B + LongTermDebtCurrent 9.9B).
+debt_tags_including_current_portion = [
+    "LongTermDebt",
 ]

@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS fundamentals (
     unit          TEXT,
     restated      INTEGER NOT NULL DEFAULT 0,
     source_accn   TEXT,
+    note          TEXT,
     PRIMARY KEY (symbol, period_end, fiscal_period, metric)
 );
 
