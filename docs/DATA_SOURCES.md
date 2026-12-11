@@ -219,6 +219,8 @@ Articles return an `entities` array; each entity carries `symbol`, `name`, `exch
 
 **Multiple symbols per call** — ~100 tickers batched 10 per call is ~10 calls per run, well inside the ~100/day budget.
 
+> **Correction, observed 2026-12-10:** the free tier returns **3 articles per request** regardless of `limit` (`meta.limit: 3`), and 100 requests/day. Batching 10 symbols into one call therefore yields 3 articles for 10 tickers, dominated by megacaps. The ingest instead makes **one call per symbol, in priority order** — largest absolute trailing-5-day move first, then index weight — capped at `rate_limits.marketaux.max_calls_per_run` (80). The ~20 lowest-priority symbols are skipped each night and keep their own `published_after`. When the allowlist is enforced, kept sources are also passed as `domains=` so the three slots are not spent on sources that would be dropped. Raw payloads are stored with `highlight` text removed (rule 7); `highlighted_in` and `match_score` are kept, so `is_primary` can be recomputed without a call (`just news reapply`).
+
 **Observed behaviour from a 3-article sample:**
 
 | Article | Ticker | `match_score` | `highlighted_in` | Reality |

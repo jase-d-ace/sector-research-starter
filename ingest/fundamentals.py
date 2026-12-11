@@ -612,7 +612,17 @@ def compute_fundamentals(conn: sqlite3.Connection, config: AppConfig, run_id: st
     report_null_counts(companies)
     report_assumptions(companies)
 
-    results = {co.symbol: evaluate_checks(co, config.thresholds, cfg) for co in companies}
+    from ingest.filings import governance_events, submissions_dir
+
+    today = date.today()
+    results = {
+        co.symbol: evaluate_checks(
+            co, config.thresholds, cfg,
+            governance_events(conn, co.symbol, config.thresholds,
+                              (submissions_dir(config) / f"{co.symbol}.json").exists(), today),
+        )
+        for co in companies
+    }
     write_flag_results(conn, run_id, results)
     report_trip_rates(results)
 

@@ -99,3 +99,48 @@ def test_roic_decline_compares_latest_with_n_quarters_earlier():
     # a dip that fully recovers: latest ROIC is back above the level N quarters ago
     set_last(co, "operating_income", [250e6, 300e6, 300e6, 420e6])
     assert results(co)["goodwill_without_returns"] is False
+
+
+# --- governance_events (Task 3.4) -------------------------------------------------
+
+def _filings_db(rows):
+    import sqlite3
+    from shared.init_db import SCHEMA
+    from ingest.filings import parse_recent
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA)
+    payload = {"cik": "0001045810", "filings": {"recent": {
+        "accessionNumber": [f"0001045810-26-{i:06d}" for i in range(len(rows))],
+        "form": [r[0] for r in rows], "filingDate": [r[1] for r in rows],
+        "items": [r[2] for r in rows], "primaryDocument": ["doc.htm"] * len(rows),
+    }}}
+    parsed = parse_recent("NVDA", payload)
+    conn.executemany("INSERT INTO filings VALUES (?, ?, ?, ?, ?, ?, ?)", parsed)
+    return conn, parsed
+
+
+def test_governance_check_trips_only_on_watched_items_inside_the_window():
+    from datetime import date, timedelta
+    from ingest.filings import governance_events
+    today = date(2026, 12, 10)
+    inside = (today - timedelta(days=TH.governance_lookback_days)).isoformat()
+    outside = (today - timedelta(days=TH.governance_lookback_days + 1)).isoformat()
+
+    conn, parsed = _filings_db([("8-K", inside, "5.02,9.01"), ("8-K", inside, "2.02,9.01"),
+                                ("10-Q", inside, ""), ("4", inside, ""), ("8-K/A", inside, "4.02")])
+    assert [r[3] for r in parsed] == ["8-K", "8-K", "10-Q"]          # only the three stored forms
+    assert parsed[0][5] == '["5.02", "9.01"]' and parsed[2][5] == "[]"
+    assert parsed[0][6] == "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000000/doc.htm"
+    tripped, detail = governance_events(conn, "NVDA", TH, True, today)
+    assert tripped is True and "5.02" in detail and "2.02" not in detail
+
+    conn, _ = _filings_db([("8-K", outside, "4.01"), ("8-K", inside, "2.02")])
+    assert governance_events(conn, "NVDA", TH, True, today)[0] is False
+    assert governance_events(conn, "NVDA", TH, False, today)[0] is None   # never ingested ≠ passed
+
+
+def test_governance_result_survives_missing_fundamentals():
+    res = {r.check_id: r.tripped for r in evaluate_checks(Company("XYZ"), TH, CFG, (True, "8-K item 4.02"))}
+    assert res["governance_events"] is True
+    assert all(v is None for k, v in res.items() if k != "governance_events")

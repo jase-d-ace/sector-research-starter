@@ -24,9 +24,14 @@ max_retries       = 4
 
 [rate_limits.marketaux]
 per_day           = 100
-max_calls_per_run = 20
-symbols_per_call  = 10
-page_limit        = 50
+max_calls_per_run = 80            # leaves ~20/day for a re-run; also capped by what is left of per_day
+symbols_per_call  = 1             # free tier returns 3 articles per request, so batching starves small names
+page_limit        = 3             # free-tier maximum; raise only on a paid plan
+
+[rate_limits.sector_news]
+min_interval_secs = 6             # GDELT asks for at most one request per 5 seconds
+max_records       = 50            # per query, both Google News RSS and GDELT
+max_calls_per_run = 60
 
 [rate_limits.sec]
 requests_per_sec  = 5             # stay well inside SEC fair-access guidance
@@ -38,12 +43,14 @@ primary_requires_title = true     # title hits are always primary
 enforce_source_allowlist = true
 store_mentions        = true      # kept, but hidden behind a UI toggle
 dedupe_title_window_hours = 24
+first_run_lookback_days = 7       # how far back to ask when a symbol or query has never been fetched
 
 [summaries]
 enabled      = true
-model        = ""                 # set before enabling; see docs.claude.com
+model        = "claude-haiku-5-5" # small and inexpensive; chosen 2026-12-10
 max_articles_per_run = 200        # cost ceiling
 basis        = "headline_excerpt" # never "full_text" without a terms check
+max_output_tokens = 2000          # room for the model's thinking plus a 1–2 sentence summary and tags
 
 [fundamentals]
 statutory_tax_rate        = 0.21  # fallback when effective rate is invalid
@@ -71,6 +78,7 @@ sbc_to_revenue_pct            = 10.0
 goodwill_growth_pct           = 20.0
 goodwill_roic_decline_qtrs    = 4
 governance_8k_items           = ["4.01", "4.02", "5.02"]
+governance_lookback_days      = 90      # an 8-K older than this no longer trips governance_events; PROVISIONAL
 
 [run]
 degraded_failure_tolerance = 0.10  # fraction of per-source failures tolerated before status = "degraded"

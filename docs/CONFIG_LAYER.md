@@ -57,9 +57,14 @@ max_retries       = 4
 
 [rate_limits.marketaux]
 per_day           = 100
-max_calls_per_run = 20
-symbols_per_call  = 10
-page_limit        = 50
+max_calls_per_run = 80            # leaves ~20/day for a re-run
+symbols_per_call  = 1             # free tier returns 3 articles per request — see DATA_SOURCES.md §7.2
+page_limit        = 3             # free-tier maximum
+
+[rate_limits.sector_news]
+min_interval_secs = 6             # GDELT asks for at most one request per 5 seconds
+max_records       = 50            # per query, both Google News RSS and GDELT
+max_calls_per_run = 60
 
 [rate_limits.sec]
 requests_per_sec  = 5             # stay well inside SEC fair-access guidance
@@ -71,12 +76,14 @@ primary_requires_title = true     # title hits are always primary
 enforce_source_allowlist = true
 store_mentions        = true      # kept, but hidden behind a UI toggle
 dedupe_title_window_hours = 24
+first_run_lookback_days = 7       # how far back to ask when a symbol or query has never been fetched
 
 [summaries]
 enabled      = true
-model        = ""                 # set before enabling; see docs.claude.com
+model        = "claude-haiku-5-5" # small and inexpensive; chosen 2026-12-10
 max_articles_per_run = 200        # cost ceiling
 basis        = "headline_excerpt" # never "full_text" without a terms check
+max_output_tokens = 2000          # room for the model's thinking plus a 1–2 sentence summary and tags
 
 [fundamentals]
 statutory_tax_rate        = 0.21  # fallback when effective rate is invalid
@@ -104,6 +111,7 @@ sbc_to_revenue_pct            = 10.0
 goodwill_growth_pct           = 20.0
 goodwill_roic_decline_qtrs    = 4
 governance_8k_items           = ["4.01", "4.02", "5.02"]
+governance_lookback_days      = 90      # an 8-K older than this no longer trips governance_events
 
 [run]
 degraded_failure_tolerance = 0.10  # fraction of per-source failures tolerated before status = "degraded"
@@ -162,7 +170,7 @@ These must be filled in before the relevant feature works, and the code should f
 | Key | Blocked feature | How to resolve |
 |---|---|---|
 | `summaries.model` | AI summaries | Pick a small model; check pricing |
-| `data/sources_allow.csv` | Source filtering | Run one Marketaux query at `limit=50`, classify the `source` field |
+| `data/sources_allow.csv` | Source filtering | `just news sources` lists every source seen in saved payloads; classify into `source,keep,lane` |
 | `data/xbrl_map.toml` | All fundamentals | Derive against five reference tickers — see `DATA_SOURCES.md` §3.3 |
 | `data/tickers.csv` | Everything | Build from the IGM holdings file plus `AMZN` and `TSLA` |
 

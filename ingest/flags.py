@@ -12,8 +12,10 @@ Interpretations the document leaves open:
   detail string shows the whole sequence so a single bad endpoint is visible.
 * `ocf_below_net_income` — a quarter whose net income is at or below
   `net_income_floor` has no meaningful OCF ÷ NI ratio and counts as unknown.
-* `governance_events` needs 8-K item codes from the filings ingest (Task 3.4).
-  Until that exists it is written as None.
+* `governance_events` is evaluated from the `filings` table (ingest/filings.py)
+  and passed in. It is None for a ticker whose filings were never ingested. It
+  does not depend on fundamentals, so it is reported even when every other
+  check is None for lack of them.
 """
 
 from __future__ import annotations
@@ -71,10 +73,21 @@ def _outrunning(co: Company, n: int, balance_metric: str, threshold_pp: float, q
     return _all(*legs), f"{noun} growth minus revenue growth, latest first: {', '.join(gaps)}"
 
 
-def evaluate_checks(co: Company, th: ThresholdsConfig, cfg: FundamentalsConfig) -> list[FlagResult]:
+GOVERNANCE = "governance_events"
+GOVERNANCE_NOT_SUPPLIED: tuple[bool | None, str] = (None, "filings not ingested for this ticker")
+
+
+def evaluate_checks(
+    co: Company, th: ThresholdsConfig, cfg: FundamentalsConfig,
+    governance: tuple[bool | None, str] = GOVERNANCE_NOT_SUPPLIED,
+) -> list[FlagResult]:
     latest = co.latest
     if latest is None:
-        return [FlagResult(c, None, None, "no fundamentals available") for c in AUTOMATED_CHECKS]
+        return [
+            FlagResult(c, *((governance[0], None, governance[1]) if c == GOVERNANCE
+                            else (None, None, "no fundamentals available")))
+            for c in AUTOMATED_CHECKS
+        ]
     n, period = latest.n, latest.fiscal_period
     year_ago = n - QUARTERS_PER_YEAR
     out: list[FlagResult] = []
@@ -134,7 +147,7 @@ def evaluate_checks(co: Company, th: ThresholdsConfig, cfg: FundamentalsConfig) 
         + ("n/a" if debt_now is None or debt_then is None
            else ("up" if debt_now.value > debt_then.value else "not up")) + " YoY")
 
-    add("governance_events", None, "requires 8-K item codes from the filings ingest (Task 3.4)")
+    add(GOVERNANCE, *governance)
     return out
 
 

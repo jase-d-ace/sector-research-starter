@@ -76,6 +76,13 @@ class MarketauxRateLimit:
 
 
 @dataclass(frozen=True, slots=True)
+class SectorNewsRateLimit:
+    min_interval_secs: int
+    max_records: int
+    max_calls_per_run: int
+
+
+@dataclass(frozen=True, slots=True)
 class SecRateLimit:
     requests_per_sec: int
     max_calls_per_run: int
@@ -85,6 +92,7 @@ class SecRateLimit:
 class RateLimitsConfig:
     tiingo: TiingoRateLimit
     marketaux: MarketauxRateLimit
+    sector_news: SectorNewsRateLimit
     sec: SecRateLimit
 
 
@@ -95,6 +103,7 @@ class NewsConfig:
     enforce_source_allowlist: bool
     store_mentions: bool
     dedupe_title_window_hours: int
+    first_run_lookback_days: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +112,7 @@ class SummariesConfig:
     model: str
     max_articles_per_run: int
     basis: str
+    max_output_tokens: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,6 +144,7 @@ class ThresholdsConfig:
     goodwill_growth_pct: float
     goodwill_roic_decline_qtrs: int
     governance_8k_items: tuple[str, ...]
+    governance_lookback_days: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,6 +198,7 @@ def _build_config(raw: dict[str, Any]) -> AppConfig:
         rate_limits=RateLimitsConfig(
             tiingo=TiingoRateLimit(**_require(rl, "tiingo", "rate_limits")),
             marketaux=MarketauxRateLimit(**_require(rl, "marketaux", "rate_limits")),
+            sector_news=SectorNewsRateLimit(**_require(rl, "sector_news", "rate_limits")),
             sec=SecRateLimit(**_require(rl, "sec", "rate_limits")),
         ),
         news=NewsConfig(**sec("news")),
