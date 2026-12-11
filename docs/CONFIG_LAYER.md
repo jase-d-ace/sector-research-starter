@@ -56,8 +56,8 @@ backoff_base_secs = 2
 max_retries       = 4
 
 [rate_limits.marketaux]
-per_day           = 100
-max_calls_per_run = 80            # leaves ~20/day for a re-run
+per_day           = 25             # newer free signups are capped at 25/day, not 100
+max_calls_per_run = 25
 symbols_per_call  = 1             # free tier returns 3 articles per request — see DATA_SOURCES.md §7.2
 page_limit        = 3             # free-tier maximum
 
