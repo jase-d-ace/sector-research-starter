@@ -1,5 +1,25 @@
 """Fundamentals: companyfacts → base values → metrics → `fundamentals` rows.
 
+Verified by hand 2026-12-10 (Task 2.4) against the 10-K documents, in $M:
+  AAPL FY2026 10-K (accn 0000320193-26-000026, FY ended 2026-09-26) and
+  NVDA FY2026 10-K (accn 0001045810-26-000021, FY ended 2026-01-25).
+  Matched exactly: revenue, cost of revenue, operating income, pretax income,
+  tax, net income, diluted shares, OCF, capex, buybacks, SBC, D&A, cash,
+  total debt, operating leases, equity, goodwill, receivables, inventory, and
+  NVDA interest expense (259). Examples: AAPL revenue 478,834, NVDA 215,938;
+  NVDA capex 6,042 ("purchases related to property and equipment and
+  intangible assets").
+  Explained divergences:
+  * AAPL total debt 78,114 = term debt only. The 1,997 of commercial paper
+    on Apple's balance sheet is not included (open decision).
+  * AAPL interest expense and coverage are null: not tagged since FY2023.
+    "Other income/(expense), net" (1,174) is a net figure, not a substitute.
+  * AAPL goodwill is null: not reported as a tagged figure.
+  * NVDA marketable securities: the 10-K shows 39,520; we show 39,065, the
+    figure NVDA's later 10-Qs (filed 2026-05-20 and 2026-08-26) give for the
+    same balance sheet date under a different tag. Latest filed is used. The
+    `restated` flag cannot see this because the tags differ.
+
 Formulas are DATA_SOURCES.md §5, with every stated guard. Period selection and
 restatement handling live in ingest/edgar.py.
 
