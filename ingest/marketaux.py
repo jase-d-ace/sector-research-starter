@@ -1,10 +1,10 @@
 """Marketaux per-ticker news — DATA_SOURCES.md §7.2.
 
 The free tier returns `page_limit` (3) articles per request, so the run spends
-its call budget one symbol at a time in priority order: largest absolute
-trailing-window move first, then index weight. Symbols past the budget are
-skipped tonight and keep their own `published_after`, so nothing is lost —
-only delayed.
+its call budget one symbol at a time: the biggest movers first
+(`mover_calls_per_run`), then whichever symbols were fetched longest ago, so the
+whole universe rotates through the remaining calls. Each symbol keeps its own
+`published_after`.
 
 Stored raw payloads have the `highlight` excerpt text removed (it is verbatim
 publisher text, §7.2 rule 7). `highlighted_in` and `match_score` are kept, which
@@ -30,19 +30,49 @@ TIMEOUT_SECS = 30
 QUOTA_STATUSES = (402, 429)  # usage limit reached — further calls today cannot succeed
 
 
-def priority_order(conn: sqlite3.Connection, config: AppConfig) -> list[str]:
-    """Universe symbols, biggest absolute weekly move first, then index weight. No benchmark."""
+ENDPOINT_PREFIX = "news/all?symbols="
+
+
+def last_fetched(conn: sqlite3.Connection) -> dict[str, str]:
+    """symbol → ISO time of its last successful fetch (failed calls carry an `[HTTP n]` endpoint suffix)."""
+    out: dict[str, str] = {}
+    for r in conn.execute(
+        "SELECT endpoint, MAX(fetched_at) AS at FROM raw_responses "
+        "WHERE source = ? AND endpoint LIKE ? AND endpoint NOT LIKE '%[HTTP%' GROUP BY endpoint",
+        (SOURCE, ENDPOINT_PREFIX + "%"),
+    ):
+        for symbol in r["endpoint"].removeprefix(ENDPOINT_PREFIX).split(","):
+            out[symbol] = max(out.get(symbol, ""), r["at"])
+    return out
+
+
+def priority_order(conn: sqlite3.Connection, config: AppConfig) -> tuple[list[str], int]:
+    """Universe symbols in fetch order, and how many of them lead as movers. No benchmark.
+
+    First the `mover_calls_per_run` symbols with the largest absolute weekly
+    move (ties by index weight). Then everything else, longest-unfetched first
+    (never-fetched before all, ties by weight) — so with a budget that covers
+    only part of the universe, every ticker still comes round in turn instead
+    of the quiet ones never being asked about.
+    """
     returns = compute_returns(conn, config)
     rows = conn.execute(
         "SELECT symbol, weight FROM tickers WHERE in_universe = 1 AND symbol != ?",
         (config.universe.benchmark_symbol,),
     ).fetchall()
+    weight = {r["symbol"]: r["weight"] or 0.0 for r in rows}
 
-    def key(r: sqlite3.Row):
-        move = returns.get(r["symbol"], {}).get("weekly")
-        return (move is None, -abs(move) if move is not None else 0.0, -(r["weight"] or 0.0), r["symbol"])
+    def by_move(symbol: str):
+        move = returns.get(symbol, {}).get("weekly")
+        return (move is None, -abs(move) if move is not None else 0.0, -weight[symbol], symbol)
 
-    return [r["symbol"] for r in sorted(rows, key=key)]
+    ranked = sorted(weight, key=by_move)
+    n_movers = min(config.rate_limits.marketaux.mover_calls_per_run, len(ranked))
+    movers = [s for s in ranked[:n_movers] if returns.get(s, {}).get("weekly") is not None]
+    fetched = last_fetched(conn)
+    rest = sorted((s for s in ranked if s not in movers),
+                  key=lambda s: (fetched.get(s, ""), -weight[s], s))
+    return movers + rest, len(movers)
 
 
 def calls_used_today(conn: sqlite3.Connection) -> int:
@@ -112,14 +142,14 @@ def fetch_marketaux(
     """Fetch per-ticker news in priority order. Returns (calls, failures)."""
     rl = config.rate_limits.marketaux
     store = ArticleStore(conn, config)
-    symbols = priority_order(conn, config)
+    symbols, n_movers = priority_order(conn, config)
     universe = set(symbols)
     batches = [symbols[i:i + rl.symbols_per_call] for i in range(0, len(symbols), rl.symbols_per_call)]
 
     used = calls_used_today(conn)
     budget = max(0, min(rl.max_calls_per_run, rl.per_day - used))
-    print(f"  {len(symbols)} symbols in {len(batches)} calls wanted; budget {budget} "
-          f"({used} of {rl.per_day} daily calls already used)")
+    print(f"  {len(symbols)} symbols; budget {budget} calls ({used} of {rl.per_day} daily calls already used): "
+          f"top {n_movers} movers first, then longest-unfetched")
     if store.allowlist.entries is None:
         print("  WARNING: data/sources_allow.csv is missing — no source filtering, lane left null")
 
@@ -130,12 +160,11 @@ def fetch_marketaux(
 
     for i, batch in enumerate(batches, 1):
         if calls >= budget:
-            skipped = [s for b in batches[i - 1:] for s in b]
-            print(f"  budget reached — {len(skipped)} lowest-priority symbols skipped tonight: "
-                  f"{', '.join(skipped)}")
+            skipped = sum(len(b) for b in batches[i - 1:])
+            print(f"  budget reached — {skipped} symbols wait for a later night")
             break
         joined = ",".join(batch)
-        endpoint = f"news/all?symbols={joined}"
+        endpoint = ENDPOINT_PREFIX + joined
         since = last_ok_fetch(conn, SOURCE, endpoint) or first_run_floor
         params = {
             "symbols": joined,

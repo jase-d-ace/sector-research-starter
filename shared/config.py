@@ -71,6 +71,7 @@ class TiingoRateLimit:
 class MarketauxRateLimit:
     per_day: int
     max_calls_per_run: int
+    mover_calls_per_run: int
     symbols_per_call: int
     page_limit: int
 

@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from ingest.articles import Allowlist, Article, ArticleStore, is_primary, normalize_source, reapply_rules
-from ingest.marketaux import store_payload, strip_highlight_text
+from ingest.marketaux import ENDPOINT_PREFIX, priority_order, store_payload, strip_highlight_text
 from ingest.sector_news import parse_gdelt, parse_google
 from shared.config import load_config
 from shared.init_db import SCHEMA
@@ -186,3 +186,28 @@ def test_parse_gdelt():
 
 def test_normalize_source():
     assert normalize_source("https://www.Reuters.com/markets") == "reuters.com"
+
+
+def test_priority_is_movers_first_then_longest_unfetched():
+    conn = db()
+    days = CONFIG.windows.weekly_trading_days
+    n_movers = CONFIG.rate_limits.marketaux.mover_calls_per_run
+    symbols = [f"S{i:02d}" for i in range(n_movers + 4)]
+    conn.execute("INSERT INTO runs (run_id, started_at) VALUES ('r', 'x')")
+    for i, sym in enumerate(symbols):                       # S00 moves least, the last one most
+        conn.execute("INSERT INTO tickers (symbol, weight) VALUES (?, ?)", (sym, 1.0))
+        for d in range(days + 1):
+            price = 100.0 if d < days else 100.0 + (i + 1) * (-1) ** i   # alternate up and down
+            conn.execute("INSERT INTO prices (symbol, date, adj_close) VALUES (?, ?, ?)",
+                         (sym, f"2026-12-{d + 1:02d}", price))
+    quiet = symbols[:4]                                      # the four smallest moves
+    for sym, at in zip(quiet[1:], ("2026-12-03", "2026-12-01", "2026-12-02")):
+        conn.execute("INSERT INTO raw_responses VALUES ('r', 'marketaux', ?, '{}', ?)",
+                     (ENDPOINT_PREFIX + sym, at))
+    conn.execute("INSERT INTO raw_responses VALUES ('r', 'marketaux', ?, '{}', '2026-12-09')",
+                 (ENDPOINT_PREFIX + quiet[0] + " [HTTP 402]",))    # a failed call is not a fetch
+
+    order, lead = priority_order(conn, CONFIG)
+    assert lead == n_movers
+    assert order[:n_movers] == symbols[:3:-1]                # biggest absolute move first, either sign
+    assert order[n_movers:] == [quiet[0], quiet[2], quiet[3], quiet[1]]   # never fetched, then oldest
