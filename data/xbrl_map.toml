@@ -155,6 +155,14 @@ operating_lease_liabilities_current = [
     "OperatingLeaseLiabilityCurrent",
 ]
 
+# Short-term borrowing tagged on its own. Added to total debt unless the
+# current-debt tag summed already contains it — see [semantics] and
+# ingest/fundamentals.py combine_debt. Observed 2026-12-10 for AAPL, NOW,
+# NXPI, QCOM, ADI, ACN (and tagged at zero by GOOGL, INTC, NTAP, TXN).
+commercial_paper = [
+    "CommercialPaper",
+]
+
 total_equity = [
     "StockholdersEquity",
     "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
@@ -185,4 +193,14 @@ inventory = [
 # (AAPL: LongTermDebt 78.1B = LongTermDebtNoncurrent 68.2B + LongTermDebtCurrent 9.9B).
 debt_tags_including_current_portion = [
     "LongTermDebt",
+]
+
+# Tags holding only the current portion of LONG-TERM debt. By definition they
+# never contain commercial paper; also used to measure how much of a broad
+# current-debt tag is something else (QCOM: DebtCurrent 2,489 =
+# LongTermDebtCurrent 1,991 + CommercialPaper 498).
+current_portion_of_long_term_debt_tags = [
+    "LongTermDebtCurrent",
+    "LongTermDebtAndCapitalLeaseObligationsCurrent",
+    "ConvertibleDebtCurrent",
 ]

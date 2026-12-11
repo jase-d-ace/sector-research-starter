@@ -58,6 +58,7 @@ nine_month_duration_days  = [260, 290]  # year-to-date fact through Q3
 fiscal_calendar_tolerance_days = 10     # slack when matching period starts/ends to the fiscal calendar (52/53-week years)
 lease_carry_forward_days  = 380         # lease liabilities are often tagged only in the annual note; carry at most this long
 history_years             = 5           # fiscal years of fundamentals rows to store
+commercial_paper_tolerance = 0.02       # fraction; commercial paper counts as already inside a broad current-debt tag within this (face vs carrying value)
 
 [thresholds]
 receivables_vs_revenue_pp     = 10.0

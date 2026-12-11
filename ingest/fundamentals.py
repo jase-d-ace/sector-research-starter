@@ -10,8 +10,9 @@ Verified by hand 2026-12-10 (Task 2.4) against the 10-K documents, in $M:
   NVDA capex 6,042 ("purchases related to property and equipment and
   intangible assets").
   Explained divergences:
-  * AAPL total debt 78,114 = term debt only. The 1,997 of commercial paper
-    on Apple's balance sheet is not included (open decision).
+  * AAPL total debt: 78,114 matched the 10-K's term debt (current + non-current).
+    Since 2026-12-10 commercial paper (1,997) is added, giving 80,111 — see
+    combine_debt.
   * AAPL interest expense and coverage are null: not tagged since FY2023.
     "Other income/(expense), net" (1,174) is a net figure, not a substitute.
   * AAPL goodwill is null: not reported as a tagged figure.
@@ -192,6 +193,45 @@ def _growth(now: Val | None, prior: Val | None) -> Val | None:
     return Val(now.value / prior.value - 1, now.restated or prior.restated, now.accn)
 
 
+def combine_debt(
+    noncurrent: Val | None, nc_tag: str | None,
+    current: Val | None, cur_tag: str | None,
+    commercial_paper: Val | None, current_portion: Val | None,
+    includes_current: set[str], current_portion_tags: list[str], tolerance: float,
+) -> Val | None:
+    """Total debt = long-term debt (incl. current portion) + short-term borrowings.
+
+    Commercial paper is added unless the current-debt figure actually summed
+    already contains it. A "current portion of long-term debt" tag never does.
+    A broad tag (DebtCurrent, ShortTermBorrowings) contains it when
+        broad − current portion of long-term debt ≥ commercial paper × (1 − tolerance)
+    Tag names alone cannot decide this: NXPI's DebtCurrent excludes commercial
+    paper while ACN's includes it.
+
+    None when no long-term or current debt tag is present: an untagged balance
+    sheet cannot be told apart from a debt-free one.
+    """
+    summed_current: Val | None = None
+    if noncurrent is not None and nc_tag in includes_current:
+        total = noncurrent
+    elif noncurrent is not None and current is not None:
+        total, summed_current = vsum(noncurrent, current), current
+    elif noncurrent is not None:
+        total = noncurrent
+    elif current is not None:
+        total, summed_current = current, current
+    else:
+        return None
+
+    if commercial_paper is None or commercial_paper.value <= 0:
+        return total
+    contained = False
+    if summed_current is not None and cur_tag not in current_portion_tags:
+        excess = summed_current.value - (current_portion.value if current_portion else 0.0)
+        contained = excess >= commercial_paper.value * (1 - tolerance)
+    return total if contained else vsum(total, commercial_paper)
+
+
 def build_company(symbol: str, payload: dict, xmap: dict, cfg: FundamentalsConfig) -> Company | None:
     """Derive every base value and metric for one ticker. None if there are no us-gaap facts."""
     gaap = payload.get("facts", {}).get("us-gaap")
@@ -261,7 +301,11 @@ def build_company(symbol: str, payload: dict, xmap: dict, cfg: FundamentalsConfi
                 return v, tag
         return None, None
 
-    includes_current = set(xmap.get("semantics", {}).get("debt_tags_including_current_portion", []))
+    semantics = xmap.get("semantics", {})
+    includes_current = set(semantics.get("debt_tags_including_current_portion", []))
+    current_portion_tags = list(semantics.get("current_portion_of_long_term_debt_tags", []))
+    for tag in current_portion_tags:
+        inst_periods.setdefault(tag, edgar.tag_periods(gaap, tag, CURRENCY_UNIT))
     for m in (*SIMPLE_INSTANTS, "total_debt", "operating_lease_liabilities"):
         co.q[m] = {}
 
@@ -270,13 +314,17 @@ def build_company(symbol: str, payload: dict, xmap: dict, cfg: FundamentalsConfi
             co.q[m][n] = resolve_instant(m, slot.period_end)[0]
 
         noncurrent, nc_tag = resolve_instant("long_term_debt", slot.period_end)
-        current, _ = resolve_instant("debt_current", slot.period_end)
-        if noncurrent is not None and nc_tag in includes_current:
-            co.q["total_debt"][n] = noncurrent
-        elif noncurrent is not None and current is not None:
-            co.q["total_debt"][n] = vsum(noncurrent, current)
-        else:
-            co.q["total_debt"][n] = noncurrent or current  # None when neither is tagged
+        current, cur_tag = resolve_instant("debt_current", slot.period_end)
+        portion = next(
+            (v for t in current_portion_tags
+             if (v := edgar.instant_at(inst_periods.get(t, {}), slot.period_end, tol)) is not None),
+            None,
+        )
+        co.q["total_debt"][n] = combine_debt(
+            noncurrent, nc_tag, current, cur_tag,
+            resolve_instant("commercial_paper", slot.period_end)[0], portion,
+            includes_current, current_portion_tags, cfg.commercial_paper_tolerance,
+        )
 
         carry = cfg.lease_carry_forward_days
         lease, _ = resolve_instant("operating_lease_liabilities", slot.period_end, carry)

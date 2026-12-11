@@ -119,6 +119,7 @@ class FundamentalsConfig:
     fiscal_calendar_tolerance_days: int
     lease_carry_forward_days: int
     history_years: int
+    commercial_paper_tolerance: float
 
 
 @dataclass(frozen=True, slots=True)

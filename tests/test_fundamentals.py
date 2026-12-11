@@ -314,3 +314,58 @@ def test_missing_inputs_are_null_not_zero():
     assert co.get("roic", n) is None
     for metric in ("total_debt", "net_debt", "net_debt_to_ebitda", "roic"):
         assert co.notes[(metric, n)] == NOTE_NO_DEBT_TAG
+
+
+# --- total debt and commercial paper -----------------------------------------
+
+SEMANTICS = XMAP["semantics"]
+INCLUDES_CURRENT = set(SEMANTICS["debt_tags_including_current_portion"])
+PORTION_TAGS = SEMANTICS["current_portion_of_long_term_debt_tags"]
+
+
+def debt(noncurrent=None, nc_tag=None, current=None, cur_tag=None, cp=None, portion=None):
+    from ingest.fundamentals import combine_debt
+    v = lambda x: None if x is None else Val(x)  # noqa: E731
+    total = combine_debt(v(noncurrent), nc_tag, v(current), cur_tag, v(cp), v(portion),
+                         INCLUDES_CURRENT, PORTION_TAGS, CFG.commercial_paper_tolerance)
+    return None if total is None else total.value
+
+
+@pytest.mark.parametrize("symbol,period_end,expected", [
+    # term debt 9,906 + 68,208, plus commercial paper 1,997 tagged on its own
+    ("AAPL", "2026-09-26", 80_111_000_000),
+    # LongTermDebt 12,781 + commercial paper 498 (DebtCurrent 2,489 = 1,991 + 498 proves it is separate)
+    ("QCOM", "2026-06-28", 13_279_000_000),
+])
+def test_commercial_paper_added_to_total_debt_from_real_payloads(symbol, period_end, expected):
+    co = build_company(symbol, payload(symbol), XMAP, CFG)
+    n = next(n for n, s in co.slots.items() if s.period_end == date.fromisoformat(period_end))
+    assert co.get("total_debt", n).value == expected
+
+
+def test_commercial_paper_inside_a_broad_current_tag_is_not_double_counted():
+    # ACN-style: DebtCurrent 113 already holds commercial paper of 100
+    assert debt(noncurrent=5000, nc_tag="LongTermDebtNoncurrent",
+                current=113, cur_tag="DebtCurrent", cp=100) == 5113
+
+
+def test_broad_current_tag_equal_to_the_long_term_portion_excludes_commercial_paper():
+    # NXPI-style: DebtCurrent 999 equals the current portion of long-term debt 999
+    assert debt(noncurrent=10000, nc_tag="LongTermDebtNoncurrent",
+                current=999, cur_tag="DebtCurrent", cp=2000, portion=999) == 12999
+
+
+def test_face_versus_carrying_value_is_within_tolerance():
+    # NOW-style: ShortTermBorrowings 2,086 carries commercial paper with a face value of 2,100
+    assert debt(noncurrent=5000, nc_tag="LongTermDebtNoncurrent",
+                current=2086, cur_tag="ShortTermBorrowings", cp=2100) == 7086
+
+
+def test_narrow_current_tag_never_contains_commercial_paper():
+    assert debt(noncurrent=68208, nc_tag="LongTermDebtNoncurrent",
+                current=9906, cur_tag="LongTermDebtCurrent", cp=1997) == 80111
+
+
+def test_commercial_paper_alone_does_not_invent_a_debt_total():
+    assert debt(cp=500) is None
+    assert debt(noncurrent=100, nc_tag="LongTermDebt", cp=0) == 100
