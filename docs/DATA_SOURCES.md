@@ -250,7 +250,7 @@ Two of three would be wrong on a ticker page. **`highlighted_in` is the discrimi
 **Filter at query time, not after.** Both Google News RSS and the GDELT DOC API accept keyword queries, so the query itself is the sector label.
 
 - Google News RSS: `https://news.google.com/rss/search?q={query}`
-- GDELT DOC API: keyword + date-range queries
+- GDELT DOC API: keyword + date-range queries. **Disabled since 2026-12-11** (`rate_limits.sector_news.gdelt_enabled = false`): every request returned 429, including a single request after an hour idle, so the refusal is not caused by our request rate
 
 Maintain 10–20 query strings in `data/sector_queries.txt`. Starting set: `semiconductors`, `AI chips`, `cloud computing`, `tech earnings`, `data center capex`.
 

@@ -63,6 +63,7 @@ symbols_per_call  = 1             # free tier returns 3 articles per request —
 page_limit        = 3             # free-tier maximum
 
 [rate_limits.sector_news]
+gdelt_enabled     = false         # off 2026-12-11: every request returns 429, even one after an hour idle. Re-enable when a test call returns 200
 min_interval_secs = 6             # GDELT asks for at most one request per 5 seconds
 max_records       = 50            # per query, both Google News RSS and GDELT
 max_calls_per_run = 60

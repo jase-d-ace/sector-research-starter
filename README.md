@@ -54,7 +54,7 @@ uv run python shared/init_db.py
 | `just api` | Start the FastAPI read layer on port 8000 |
 | `just web` | Start the React dev server on port 3000 |
 | `just news marketaux` | Per-ticker news only: one Marketaux call per symbol, up to 25 calls: 15 biggest movers, then the 10 longest-unfetched tickers |
-| `just news sector` | Sector news only (Google News RSS and GDELT, queries in `data/sector_queries.txt`) |
+| `just news sector` | Sector news only (Google News RSS, plus GDELT when `gdelt_enabled`; queries in `data/sector_queries.txt`) |
 | `just news summarize` | AI summaries and type tags for stored articles that have none |
 | `just news sources` | Every news source seen in saved payloads, with its status in `data/sources_allow.csv` |
 | `just news reapply` | Re-apply the source allowlist and `news.match_score_floor` to stored articles (no network) |

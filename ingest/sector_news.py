@@ -102,11 +102,14 @@ def fetch_sector_news(
     if store.allowlist.entries is None:
         print("  WARNING: data/sources_allow.csv is missing — no source filtering, lane left null")
     first_run_floor = now_utc() - timedelta(days=config.news.first_run_lookback_days)
-    calls = {GOOGLE: 0, GDELT: 0}
-    failures = {GOOGLE: 0, GDELT: 0}
+    sources = (GOOGLE, GDELT) if rl.gdelt_enabled else (GOOGLE,)
+    if not rl.gdelt_enabled:
+        print("  GDELT disabled in config (rate_limits.sector_news.gdelt_enabled) — Google News only")
+    calls = {s: 0 for s in sources}
+    failures = {s: 0 for s in sources}
 
     for query in load_queries():
-        for source in (GOOGLE, GDELT):
+        for source in sources:
             if sum(calls.values()) >= rl.max_calls_per_run:
                 print(f"  hard stop: reached max_calls_per_run ({rl.max_calls_per_run})")
                 return calls, failures

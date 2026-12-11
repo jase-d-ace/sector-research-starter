@@ -78,6 +78,7 @@ class MarketauxRateLimit:
 
 @dataclass(frozen=True, slots=True)
 class SectorNewsRateLimit:
+    gdelt_enabled: bool
     min_interval_secs: int
     max_records: int
     max_calls_per_run: int
