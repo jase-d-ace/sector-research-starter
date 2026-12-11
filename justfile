@@ -15,3 +15,7 @@ fundamentals *ARGS:
 
 test:
     uv run pytest -q
+
+# readable view of one ticker's stored returns, fundamentals and red flags (no network)
+inspect SYMBOL *ARGS:
+    uv run python -m scripts.inspect_ticker {{SYMBOL}} {{ARGS}}
