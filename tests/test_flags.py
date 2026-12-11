@@ -144,3 +144,40 @@ def test_governance_result_survives_missing_fundamentals():
     res = {r.check_id: r.tripped for r in evaluate_checks(Company("XYZ"), TH, CFG, (True, "8-K item 4.02"))}
     assert res["governance_events"] is True
     assert all(v is None for k, v in res.items() if k != "governance_events")
+
+
+def test_governance_trips_on_known_example_smci_auditor_resignation():
+    """Super Micro Computer: Ernst & Young resigned as auditor; 8-K item 4.01 filed 2024-10-30.
+
+    Fixture is SMCI's real EDGAR submissions payload, trimmed to 2024-07..12.
+    """
+    import json
+    import sqlite3
+    from datetime import date
+    from ingest.filings import governance_events, parse_recent
+    from shared.init_db import SCHEMA
+
+    payload = json.loads((Path(__file__).parent / "fixtures" / "submissions_SMCI_2024H2.json").read_text())
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA)
+    conn.executemany("INSERT INTO filings VALUES (?, ?, ?, ?, ?, ?, ?)", parse_recent("SMCI", payload))
+
+    tripped, detail = governance_events(conn, "SMCI", TH, True, date(2024, 10, 31))
+    assert tripped is True and "2024-10-30 item 4.01" in detail
+    # the day before the filing, only the August 5.02 (officer change) is inside the window
+    tripped, detail = governance_events(conn, "SMCI", TH, True, date(2024, 10, 29))
+    assert tripped is True and "4.01" not in detail and "2024-08-19 item 5.02" in detail
+    # July: nothing watched yet
+    assert governance_events(conn, "SMCI", TH, True, date(2024, 7, 31))[0] is False
+
+
+def test_governance_is_null_for_a_company_that_files_no_8ks():
+    import sqlite3
+    from datetime import date
+    from ingest.filings import governance_events
+    from shared.init_db import SCHEMA
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA)
+    assert governance_events(conn, "GIB", TH, True, date(2026, 12, 10))[0] is None

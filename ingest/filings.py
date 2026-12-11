@@ -122,17 +122,23 @@ def governance_events(
 ) -> tuple[bool | None, str]:
     """§6.1 `governance_events`: an 8-K carrying a watched item code inside the lookback window.
 
-    None when this ticker's filings have never been ingested — "no filings
-    fetched" is not the same as "no governance event".
+    None when this ticker's filings have never been ingested, or when it files
+    no 8-Ks at all (foreign private issuers file 6-K instead) — "nothing to
+    look at" is not the same as "no governance event".
     """
     if not ingested:
         return None, "filings not ingested for this ticker"
+    files_8k = conn.execute(
+        "SELECT 1 FROM filings WHERE symbol = ? AND form_type = ? LIMIT 1", (symbol, FORM_WITH_ITEMS)
+    ).fetchone()
+    if files_8k is None:
+        return None, "files no 8-Ks (e.g. a foreign private issuer) — not evaluable"
     since = (today - timedelta(days=th.governance_lookback_days)).isoformat()
     hits = []
     for r in conn.execute(
-        "SELECT filed_at, item_codes FROM filings WHERE symbol = ? AND form_type = ? AND filed_at >= ? "
-        "ORDER BY filed_at DESC",
-        (symbol, FORM_WITH_ITEMS, since),
+        "SELECT filed_at, item_codes FROM filings WHERE symbol = ? AND form_type = ? "
+        "AND filed_at >= ? AND filed_at <= ? ORDER BY filed_at DESC",
+        (symbol, FORM_WITH_ITEMS, since, today.isoformat()),
     ):
         watched = [c for c in json.loads(r["item_codes"] or "[]") if c in th.governance_8k_items]
         if watched:
