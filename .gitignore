@@ -18,3 +18,6 @@ web/dist/
 
 # OS
 .DS_Store
+
+# hand-check lists hold publisher headlines and excerpts — keep out of the public repo
+data/handcheck/
