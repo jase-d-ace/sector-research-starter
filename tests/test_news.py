@@ -192,7 +192,7 @@ def test_priority_is_movers_first_then_longest_unfetched():
     conn = db()
     days = CONFIG.windows.weekly_trading_days
     n_movers = CONFIG.rate_limits.marketaux.mover_calls_per_run
-    symbols = [f"S{i:02d}" for i in range(n_movers + 4)]
+    symbols = [f"S{i:02d}" for i in range(n_movers + 5)]     # 15 movers, 4 quiet, 1 thinly traded
     conn.execute("INSERT INTO runs (run_id, started_at) VALUES ('r', 'x')")
     for i, sym in enumerate(symbols):                       # S00 moves least, the last one most
         conn.execute("INSERT INTO tickers (symbol, weight) VALUES (?, ?)", (sym, 1.0))
@@ -207,7 +207,16 @@ def test_priority_is_movers_first_then_longest_unfetched():
     conn.execute("INSERT INTO raw_responses VALUES ('r', 'marketaux', ?, '{}', '2026-12-09')",
                  (ENDPOINT_PREFIX + quiet[0] + " [HTTP 402]",))    # a failed call is not a fetch
 
+    # the biggest mover trades too thinly for the movers list, so it gets no mover slot
+    thin = symbols[-1]
+    conn.execute("UPDATE prices SET volume = ? WHERE symbol != ?", (CONFIG.universe.min_avg_volume, thin))
+    conn.execute("UPDATE prices SET volume = ? WHERE symbol = ?", (CONFIG.universe.min_avg_volume - 1, thin))
+
     order, lead = priority_order(conn, CONFIG)
     assert lead == n_movers
-    assert order[:n_movers] == symbols[:3:-1]                # biggest absolute move first, either sign
-    assert order[n_movers:] == [quiet[0], quiet[2], quiet[3], quiet[1]]   # never fetched, then oldest
+    assert thin not in order[:n_movers]
+    symbols = symbols[:-1]                                   # the rest of the test as if it were absent
+    assert order[:n_movers] == symbols[-1:-1 - n_movers:-1]  # biggest absolute move first, either sign
+    rest = order[n_movers:]
+    assert rest[:2] == [thin, quiet[0]] or rest[:2] == [quiet[0], thin]   # never fetched first (tie by weight, symbol)
+    assert rest[-3:] == [quiet[2], quiet[3], quiet[1]]                    # then oldest fetch first

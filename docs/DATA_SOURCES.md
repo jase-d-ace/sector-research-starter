@@ -163,7 +163,7 @@ All thresholds live in `[thresholds]` in config so they can be tuned against rea
 | `dilutive_stock_comp` | SBC ÷ revenue > 10% **and** diluted share count up YoY |
 | `goodwill_without_returns` | Goodwill YoY growth > 20% **and** ROIC declining across 4 quarters |
 | `debt_funded_buybacks` | Buybacks > FCF **and** total debt up YoY |
-| `governance_events` | 8-K item codes: `4.01` auditor change, `4.02` restatement / non-reliance, `5.02` officer departure |
+| `governance_events` | 8-K item codes: `4.01` auditor change, `4.02` restatement / non-reliance, within `governance_lookback_days` (365). `5.02` officer departure was dropped 2026-12-12: it also covers routine appointments and pay changes, and tripped 38 of 102 tickers in a 90-day window |
 
 **"Newly tripped" requires state.** Store each check's result per ticker per run so the main-page block can diff against the previous run.
 

@@ -79,8 +79,8 @@ ocf_to_ni_quarters_of_four    = 3
 sbc_to_revenue_pct            = 10.0
 goodwill_growth_pct           = 20.0
 goodwill_roic_decline_qtrs    = 4
-governance_8k_items           = ["4.01", "4.02", "5.02"]
-governance_lookback_days      = 90      # an 8-K older than this no longer trips governance_events; PROVISIONAL
+governance_8k_items           = ["4.01", "4.02"]   # auditor change, non-reliance/restatement. 5.02 dropped 2026-12-12: routine board news tripped 38 of 102
+governance_lookback_days      = 365     # both items are rare and stay significant for a year
 
 [run]
 degraded_failure_tolerance = 0.10  # fraction of per-source failures tolerated before status = "degraded"

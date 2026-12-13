@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from ingest.articles import MAIN_TEXT, TITLE, Article, ArticleStore, is_primary, normalize_source
-from ingest.returns import compute_returns
+from ingest.returns import _avg_volume, compute_returns
 from ingest.runlog import last_ok_fetch, now_utc, store_raw
 from shared.config import AppConfig, Secrets
 
@@ -50,7 +50,8 @@ def priority_order(conn: sqlite3.Connection, config: AppConfig) -> tuple[list[st
     """Universe symbols in fetch order, and how many of them lead as movers. No benchmark.
 
     First the `mover_calls_per_run` symbols with the largest absolute weekly
-    move (ties by index weight). Then everything else, longest-unfetched first
+    move (ties by index weight), among those passing the same `min_avg_volume`
+    filter the dashboard's movers list uses. Then everything else, longest-unfetched first
     (never-fetched before all, ties by weight) — so with a budget that covers
     only part of the universe, every ticker still comes round in turn instead
     of the quiet ones never being asked about.
@@ -66,9 +67,13 @@ def priority_order(conn: sqlite3.Connection, config: AppConfig) -> tuple[list[st
         move = returns.get(symbol, {}).get("weekly")
         return (move is None, -abs(move) if move is not None else 0.0, -weight[symbol], symbol)
 
+    u = config.universe
+    liquid = {s for s in weight
+              if (v := _avg_volume(conn, s, u.volume_lookback_days)) is not None and v >= u.min_avg_volume}
     ranked = sorted(weight, key=by_move)
-    n_movers = min(config.rate_limits.marketaux.mover_calls_per_run, len(ranked))
-    movers = [s for s in ranked[:n_movers] if returns.get(s, {}).get("weekly") is not None]
+    movers = [s for s in ranked
+              if s in liquid and returns.get(s, {}).get("weekly") is not None
+              ][: config.rate_limits.marketaux.mover_calls_per_run]
     fetched = last_fetched(conn)
     rest = sorted((s for s in ranked if s not in movers),
                   key=lambda s: (fetched.get(s, ""), -weight[s], s))
