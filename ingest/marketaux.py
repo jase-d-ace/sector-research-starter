@@ -1,8 +1,8 @@
 """Marketaux per-ticker news — DATA_SOURCES.md §7.2.
 
 The free tier returns `page_limit` (3) articles per request, so the run spends
-its call budget one symbol at a time: the biggest movers first
-(`mover_calls_per_run`), then whichever symbols were fetched longest ago, so the
+its call budget one symbol at a time: first every mover the main page shows
+(`universe.movers_*_n`), then whichever symbols were fetched longest ago, so the
 whole universe rotates through the remaining calls. Each symbol keeps its own
 `published_after`.
 
@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from ingest.articles import MAIN_TEXT, TITLE, Article, ArticleStore, is_primary, normalize_source
-from ingest.returns import _avg_volume, compute_returns
+from ingest.returns import compute_returns, rank_movers, select_movers
 from ingest.runlog import last_ok_fetch, now_utc, store_raw
 from shared.config import AppConfig, Secrets
 
@@ -49,33 +49,21 @@ def last_fetched(conn: sqlite3.Connection) -> dict[str, str]:
 def priority_order(conn: sqlite3.Connection, config: AppConfig) -> tuple[list[str], int]:
     """Universe symbols in fetch order, and how many of them lead as movers. No benchmark.
 
-    First the `mover_calls_per_run` symbols with the largest absolute weekly
-    move (ties by index weight), among those passing the same `min_avg_volume`
-    filter the dashboard's movers list uses. Then everything else, longest-unfetched first
-    (never-fetched before all, ties by weight) — so with a budget that covers
-    only part of the universe, every ticker still comes round in turn instead
-    of the quiet ones never being asked about.
+    First exactly the movers the main page shows (`select_movers`: best, worst,
+    other), so every one of them has had its news checked tonight. Then
+    everything else, longest-unfetched first (never-fetched before all, ties by
+    index weight), so with a budget that covers only part of the universe every
+    ticker still comes round in turn.
     """
-    returns = compute_returns(conn, config)
     rows = conn.execute(
         "SELECT symbol, weight FROM tickers WHERE in_universe = 1 AND symbol != ?",
         (config.universe.benchmark_symbol,),
     ).fetchall()
     weight = {r["symbol"]: r["weight"] or 0.0 for r in rows}
-
-    def by_move(symbol: str):
-        move = returns.get(symbol, {}).get("weekly")
-        return (move is None, -abs(move) if move is not None else 0.0, -weight[symbol], symbol)
-
-    u = config.universe
-    liquid = {s for s in weight
-              if (v := _avg_volume(conn, s, u.volume_lookback_days)) is not None and v >= u.min_avg_volume}
-    ranked = sorted(weight, key=by_move)
-    movers = [s for s in ranked
-              if s in liquid and returns.get(s, {}).get("weekly") is not None
-              ][: config.rate_limits.marketaux.mover_calls_per_run]
+    shown = select_movers(rank_movers(conn, config, compute_returns(conn, config)), config)
+    movers = [r["symbol"] for key in ("top", "bottom", "other") for r in shown[key]]
     fetched = last_fetched(conn)
-    rest = sorted((s for s in ranked if s not in movers),
+    rest = sorted((s for s in weight if s not in movers),
                   key=lambda s: (fetched.get(s, ""), -weight[s], s))
     return movers + rest, len(movers)
 
@@ -151,6 +139,9 @@ def fetch_marketaux(
     universe = set(symbols)
     batches = [symbols[i:i + rl.symbols_per_call] for i in range(0, len(symbols), rl.symbols_per_call)]
 
+    if n_movers > rl.max_calls_per_run:
+        print(f"  WARNING: {n_movers} movers shown but only {rl.max_calls_per_run} calls per run — "
+              "some shown movers will have no news check; lower the universe.movers_*_n counts")
     used = calls_used_today(conn)
     budget = max(0, min(rl.max_calls_per_run, rl.per_day - used))
     print(f"  {len(symbols)} symbols; budget {budget} calls ({used} of {rl.per_day} daily calls already used): "

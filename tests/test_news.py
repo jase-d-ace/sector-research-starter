@@ -191,8 +191,9 @@ def test_normalize_source():
 def test_priority_is_movers_first_then_longest_unfetched():
     conn = db()
     days = CONFIG.windows.weekly_trading_days
-    n_movers = CONFIG.rate_limits.marketaux.mover_calls_per_run
-    symbols = [f"S{i:02d}" for i in range(n_movers + 5)]     # 15 movers, 4 quiet, 1 thinly traded
+    u = CONFIG.universe
+    n_movers = u.movers_best_n + u.movers_worst_n + u.movers_other_n
+    symbols = [f"S{i:02d}" for i in range(n_movers + 5)]     # movers, 4 quiet, 1 thinly traded
     conn.execute("INSERT INTO runs (run_id, started_at) VALUES ('r', 'x')")
     for i, sym in enumerate(symbols):                       # S00 moves least, the last one most
         conn.execute("INSERT INTO tickers (symbol, weight) VALUES (?, ?)", (sym, 1.0))
@@ -216,7 +217,36 @@ def test_priority_is_movers_first_then_longest_unfetched():
     assert lead == n_movers
     assert thin not in order[:n_movers]
     symbols = symbols[:-1]                                   # the rest of the test as if it were absent
-    assert order[:n_movers] == symbols[-1:-1 - n_movers:-1]  # biggest absolute move first, either sign
+    ups = [x for i, x in enumerate(symbols) if i % 2 == 0][::-1]     # even index moves up, bigger later
+    downs = [x for i, x in enumerate(symbols) if i % 2 == 1][::-1]
+    best, worst = ups[: u.movers_best_n], downs[: u.movers_worst_n]
+    other = [x for x in symbols[::-1] if x not in best + worst][: u.movers_other_n]
+    assert order[:n_movers] == best + worst + other
     rest = order[n_movers:]
     assert rest[:2] == [thin, quiet[0]] or rest[:2] == [quiet[0], thin]   # never fetched first (tie by weight, symbol)
     assert rest[-3:] == [quiet[2], quiet[3], quiet[1]]                    # then oldest fetch first
+
+
+def test_select_movers_shows_best_and_worst_even_when_moves_are_lopsided():
+    from ingest.returns import select_movers
+    u = CONFIG.universe
+    # a selloff: many big losers, only small gains — the best gainers still get their slots
+    ranked = [{"symbol": f"UP{i}", "weekly": 0.01 * (10 - i)} for i in range(8)] + \
+             [{"symbol": f"DN{i}", "weekly": -0.05 - 0.01 * i} for i in range(12)] + \
+             [{"symbol": u.benchmark_symbol, "weekly": 0.5}]
+    ranked.sort(key=lambda r: -r["weekly"])
+    m = select_movers(ranked, CONFIG)
+    assert [r["symbol"] for r in m["top"]] == [f"UP{i}" for i in range(u.movers_best_n)]
+    assert [r["symbol"] for r in m["bottom"]] == [f"DN{i}" for i in range(11, 11 - u.movers_worst_n, -1)]
+    other = [r["symbol"] for r in m["other"]]
+    assert other == [f"DN{i}" for i in range(11 - u.movers_worst_n, 11 - u.movers_worst_n - u.movers_other_n, -1)]
+    shown = [r["symbol"] for k in m for r in m[k]]
+    assert len(shown) == len(set(shown)) and u.benchmark_symbol not in shown
+
+
+def test_select_movers_never_repeats_a_ticker_in_a_small_universe():
+    from ingest.returns import select_movers
+    ranked = [{"symbol": s, "weekly": w} for s, w in (("A", 0.03), ("B", 0.01), ("C", -0.02))]
+    m = select_movers(ranked, CONFIG)
+    shown = [r["symbol"] for k in m for r in m[k]]
+    assert sorted(shown) == ["A", "B", "C"]

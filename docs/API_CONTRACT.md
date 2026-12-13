@@ -73,7 +73,8 @@ Everything on the main page.
   "breadth": { "up": 61, "down": 38, "flat": 2, "total": 101 },
   "movers": {
     "top":    [ "<MoverRow>" ],
-    "bottom": [ "<MoverRow>" ]
+    "bottom": [ "<MoverRow>" ],
+    "other":  [ "<MoverRow>" ]
   },
   "news": {
     "reporting": [ "<ArticleRow>" ],
@@ -86,6 +87,8 @@ Everything on the main page.
   ]
 }
 ```
+
+`movers.top` is the `universe.movers_best_n` (5) best trailing-5-day returns, `movers.bottom` the `movers_worst_n` (5) worst, worst first, and `movers.other` the next `movers_other_n` (5) largest moves in either direction, largest first. All three come from `ingest.returns.select_movers` after the `min_avg_volume` filter — the same selection the nightly Marketaux fetch checks first, so `has_news` is backed by a same-night check for every mover shown. Do not select movers any other way in the API.
 
 `earnings_upcoming` is `null` when no free calendar source has been resolved. The UI hides the panel rather than rendering an empty one.
 

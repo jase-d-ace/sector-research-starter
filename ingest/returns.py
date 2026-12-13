@@ -89,6 +89,24 @@ def rank_movers(
     return ranked
 
 
+def select_movers(ranked: list[dict], config: AppConfig) -> dict[str, list[dict]]:
+    """The movers the main page shows: best, worst, and "other" (next largest moves either way).
+
+    `ranked` is `rank_movers` output (volume-filtered, sorted by weekly return,
+    best first). The benchmark is never a mover. The Marketaux fetch calls
+    this too, so every mover on the page has had its news checked.
+    """
+    u = config.universe
+    rows = [r for r in ranked if r["symbol"] != u.benchmark_symbol]
+    best = rows[: u.movers_best_n]
+    taken = {r["symbol"] for r in best}
+    worst = [r for r in reversed(rows) if r["symbol"] not in taken][: u.movers_worst_n]
+    taken |= {r["symbol"] for r in worst}
+    other = sorted((r for r in rows if r["symbol"] not in taken),
+                   key=lambda r: -abs(r["weekly"]))[: u.movers_other_n]
+    return {"top": best, "bottom": worst, "other": other}
+
+
 def _get_prices(conn: sqlite3.Connection, symbol: str) -> list[tuple[str, float]]:
     """Return (date, adj_close) sorted ascending."""
     rows = conn.execute(

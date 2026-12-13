@@ -41,6 +41,9 @@ class UniverseConfig:
     benchmark_symbol: str
     min_avg_volume: int
     volume_lookback_days: int
+    movers_best_n: int
+    movers_worst_n: int
+    movers_other_n: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +74,6 @@ class TiingoRateLimit:
 class MarketauxRateLimit:
     per_day: int
     max_calls_per_run: int
-    mover_calls_per_run: int
     symbols_per_call: int
     page_limit: int
 

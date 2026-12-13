@@ -36,6 +36,9 @@ sector_name      = "Technology"
 benchmark_symbol = "IGM"          # not XLK — see SPEC.md §2
 min_avg_volume   = 500_000        # movers filter; tune after first run
 volume_lookback_days = 20
+movers_best_n    = 5              # main page: best 5-day returns
+movers_worst_n   = 5              # main page: worst 5-day returns
+movers_other_n   = 5              # main page "other movers": next largest moves either way. All shown movers get a Marketaux call every night
 
 [windows]
 weekly_trading_days = 5           # rolling, not calendar Friday-to-Friday
@@ -58,7 +61,6 @@ max_retries       = 4
 [rate_limits.marketaux]
 per_day           = 25             # newer free signups are capped at 25/day, not 100
 max_calls_per_run = 25
-mover_calls_per_run = 15          # calls reserved for the biggest 5-day movers; the rest rotate through the universe, longest-unfetched first
 symbols_per_call  = 1             # free tier returns 3 articles per request — see DATA_SOURCES.md §7.2
 page_limit        = 3             # free-tier maximum
 
